@@ -9,6 +9,7 @@
 #include "simdjson_native.h"
 #include "simdjson.h"
 
+#include <cmath>
 #include <cstring>
 #include <memory>
 #include <string>
@@ -2317,4 +2318,146 @@ extern "C" SimdJsonError SJNATIVE_CALL SimdJsonNative_ValueGetStringAllowReplace
     *out_ptr = sv.data();
     *out_len = sv.size();
     return SIMDJSON_BRIDGE_SUCCESS;
+}
+
+// ─── Validation and visiting ─────────────────────────────────────────────────
+
+namespace {
+
+// simdjson is built with NaN and Infinity enabled, so a caller that has not opted in gets the
+// error a strict build reports for such a token.
+inline simdjson::error_code check_double(double v, bool allow_nan_inf) noexcept {
+    return allow_nan_inf || std::isfinite(v) ? simdjson::SUCCESS : simdjson::NUMBER_ERROR;
+}
+
+struct StrictValidator {
+    simdjson::error_code on_object_start() noexcept { return simdjson::SUCCESS; }
+    simdjson::error_code on_object_end(uint32_t) noexcept { return simdjson::SUCCESS; }
+    simdjson::error_code on_array_start() noexcept { return simdjson::SUCCESS; }
+    simdjson::error_code on_array_end(uint32_t) noexcept { return simdjson::SUCCESS; }
+    simdjson::error_code on_key(std::string_view) noexcept { return simdjson::SUCCESS; }
+    simdjson::error_code on_string(std::string_view) noexcept { return simdjson::SUCCESS; }
+    simdjson::error_code on_int64(int64_t, const char*) noexcept { return simdjson::SUCCESS; }
+    simdjson::error_code on_uint64(uint64_t, const char*) noexcept { return simdjson::SUCCESS; }
+    simdjson::error_code on_double(double v, const char*) noexcept { return check_double(v, false); }
+    simdjson::error_code on_bool(bool) noexcept { return simdjson::SUCCESS; }
+    simdjson::error_code on_null() noexcept { return simdjson::SUCCESS; }
+};
+
+// Collects tokens in a fixed buffer and hands each full buffer to the callback, so a walk crosses
+// into managed code once per batch rather than once per value. The strings stay valid for the
+// whole walk: they point into the document or into the parser's string buffer.
+class BatchingVisitor {
+public:
+    BatchingVisitor(bool allow_nan_inf, SimdJsonVisitCallback callback, void* context) noexcept
+        : allow_nan_inf_(allow_nan_inf), callback_(callback), context_(context) {}
+
+    simdjson::error_code on_object_start() noexcept { return push(SIMDJSON_VISIT_OBJECT_START, 0, 0); }
+    simdjson::error_code on_object_end(uint32_t n) noexcept { return push(SIMDJSON_VISIT_OBJECT_END, n, 0); }
+    simdjson::error_code on_array_start() noexcept { return push(SIMDJSON_VISIT_ARRAY_START, 0, 0); }
+    simdjson::error_code on_array_end(uint32_t n) noexcept { return push(SIMDJSON_VISIT_ARRAY_END, n, 0); }
+    simdjson::error_code on_key(std::string_view s) noexcept { return push_string(SIMDJSON_VISIT_KEY, s); }
+    simdjson::error_code on_string(std::string_view s) noexcept { return push_string(SIMDJSON_VISIT_STRING, s); }
+    simdjson::error_code on_int64(int64_t v, const char*) noexcept {
+        uint64_t bits; std::memcpy(&bits, &v, sizeof bits);
+        return push(SIMDJSON_VISIT_INT64, 0, bits);
+    }
+    simdjson::error_code on_uint64(uint64_t v, const char*) noexcept { return push(SIMDJSON_VISIT_UINT64, 0, v); }
+    simdjson::error_code on_double(double v, const char*) noexcept {
+        auto err = check_double(v, allow_nan_inf_);
+        if (err) { return err; }
+        uint64_t bits; std::memcpy(&bits, &v, sizeof bits);
+        return push(SIMDJSON_VISIT_DOUBLE, 0, bits);
+    }
+    simdjson::error_code on_bool(bool v) noexcept { return push(v ? SIMDJSON_VISIT_TRUE : SIMDJSON_VISIT_FALSE, 0, 0); }
+    simdjson::error_code on_null() noexcept { return push(SIMDJSON_VISIT_NULL, 0, 0); }
+
+    simdjson::error_code flush() noexcept {
+        if (count_ == 0) { return simdjson::SUCCESS; }
+        const size_t n = count_;
+        count_ = 0;
+        if (callback_(tokens_, n, context_) != 0) {
+            stopped_ = true;
+            return simdjson::UNEXPECTED_ERROR;
+        }
+        return simdjson::SUCCESS;
+    }
+
+    bool stopped() const noexcept { return stopped_; }
+
+private:
+    static constexpr size_t capacity = 512;
+
+    simdjson::error_code push(int32_t kind, uint32_t length, uint64_t bits) noexcept {
+        if (count_ == capacity) {
+            auto err = flush();
+            if (err) { return err; }
+        }
+        SimdJsonVisitToken& t = tokens_[count_++];
+        t.kind = kind;
+        t.length = length;
+        t.value.u64 = bits;
+        return simdjson::SUCCESS;
+    }
+
+    simdjson::error_code push_string(int32_t kind, std::string_view s) noexcept {
+        auto err = push(kind, static_cast<uint32_t>(s.size()), 0);
+        if (err) { return err; }
+        tokens_[count_ - 1].value.str = s.data();
+        return simdjson::SUCCESS;
+    }
+
+    bool allow_nan_inf_;
+    SimdJsonVisitCallback callback_;
+    void* context_;
+    size_t count_ = 0;
+    bool stopped_ = false;
+    SimdJsonVisitToken tokens_[capacity];
+};
+
+// A visit that the callback stopped reports a bridge error; the managed side rethrows the
+// exception that stopped it.
+template <typename Visit>
+SimdJsonError run_visit(bool allow_nan_inf, SimdJsonVisitCallback callback, void* context, Visit visit) noexcept {
+    try {
+        BatchingVisitor visitor(allow_nan_inf, callback, context);
+        simdjson::error_code err = visit(visitor);
+        if (!err) { err = visitor.flush(); }
+        if (visitor.stopped()) { return SIMDJSON_BRIDGE_ERR_UNKNOWN; }
+        return translate_error(err);
+    } catch (...) { return SIMDJSON_BRIDGE_ERR_UNKNOWN; }
+}
+
+} // namespace
+
+extern "C" SimdJsonError SJNATIVE_CALL SimdJsonNative_DocumentValidate(
+    SimdJsonDocument doc, int32_t allow_nan_inf)
+{
+    CHECK_NULL(doc);
+    auto* bd = static_cast<BridgeDocument*>(doc);
+    try {
+        if (allow_nan_inf) { return translate_error(bd->doc->validate()); }
+        StrictValidator validator;
+        return translate_error(bd->doc->visit(validator));
+    } catch (...) { return SIMDJSON_BRIDGE_ERR_UNKNOWN; }
+}
+
+extern "C" SimdJsonError SJNATIVE_CALL SimdJsonNative_DocumentVisit(
+    SimdJsonDocument doc, int32_t allow_nan_inf, SimdJsonVisitCallback callback, void* context)
+{
+    CHECK_NULL(doc);
+    CHECK_NULL(callback);
+    auto* bd = static_cast<BridgeDocument*>(doc);
+    return run_visit(allow_nan_inf != 0, callback, context,
+        [bd](BatchingVisitor& v) { return bd->doc->visit(v); });
+}
+
+extern "C" SimdJsonError SJNATIVE_CALL SimdJsonNative_ValueVisit(
+    SimdJsonValue value, int32_t allow_nan_inf, SimdJsonVisitCallback callback, void* context)
+{
+    CHECK_NULL(value);
+    CHECK_NULL(callback);
+    auto* bv = static_cast<BridgeValue*>(value);
+    return run_visit(allow_nan_inf != 0, callback, context,
+        [bv](BatchingVisitor& v) { return bv->value.visit(v); });
 }

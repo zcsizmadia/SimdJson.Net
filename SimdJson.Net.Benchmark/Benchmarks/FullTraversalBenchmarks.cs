@@ -70,6 +70,42 @@ public unsafe class FullTraversalBenchmarks
         return count;
     }
 
+    [BenchmarkCategory("FullTraversal")]
+    [Benchmark(Description = "SimdJson.Net Visit")]
+    public int SimdJsonNetVisit()
+    {
+        using var doc = SimdJsonParser.Shared.Parse(_data);
+        var visitor = new TokenCounter();
+        doc.Visit(ref visitor);
+        return visitor.Count;
+    }
+
+    [BenchmarkCategory("FullTraversal")]
+    [Benchmark(Description = "SimdJson.Net Validate")]
+    public int SimdJsonNetValidate()
+    {
+        using var doc = SimdJsonParser.Shared.Parse(_data);
+        doc.Validate();
+        return 0;
+    }
+
+    /// <summary>Counts every token, as the STJ reader loop does.</summary>
+    private struct TokenCounter : IJsonVisitor
+    {
+        public int Count;
+        public void OnStartObject() => Count++;
+        public void OnEndObject(int propertyCount) => Count++;
+        public void OnStartArray() => Count++;
+        public void OnEndArray(int elementCount) => Count++;
+        public void OnPropertyName(ReadOnlySpan<byte> utf8Name) => Count++;
+        public void OnString(ReadOnlySpan<byte> utf8Value) => Count++;
+        public void OnInt64(long value) => Count++;
+        public void OnUInt64(ulong value) => Count++;
+        public void OnDouble(double value) => Count++;
+        public void OnBoolean(bool value) => Count++;
+        public void OnNull() => Count++;
+    }
+
     // ── SimdJsonSharp Managed ───────────────────────────────────────────────
 
     [BenchmarkCategory("FullTraversal")]

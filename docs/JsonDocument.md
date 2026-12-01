@@ -123,6 +123,15 @@ For a root whose `GetNumberType()` is `BigInteger`, use `GetRawJsonToken()` to p
 
 > After calling `CountElements`/`CountFields` the iterator is exhausted. Call `Rewind()` to reset.
 
+## Validation and visiting
+
+| Member | Description |
+|--------|-------------|
+| `Validate()` | Check the whole document (structure, strings, numbers, depth, trailing content) without materializing it. Rewinds before and after |
+| `Visit<TVisitor>(ref TVisitor)` / `Visit(IJsonVisitor)` | Walk the whole document once, calling the visitor for every value. Rewinds before and after |
+
+See [Visiting.md](Visiting.md).
+
 ## Wildcard path iteration
 
 | Member | Description |

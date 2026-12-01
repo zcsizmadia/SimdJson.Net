@@ -764,6 +764,30 @@ public sealed class JsonValue : IDisposable
         finally { gcHandle.Free(); }
     }
 
+    // ── Visiting ──────────────────────────────────────────────────────────────
+
+    /// <summary>
+    /// Walks this value and everything in it once and calls <paramref name="visitor"/> for each
+    /// value, in document order. See <see cref="IJsonVisitor"/>.
+    /// </summary>
+    /// <remarks>
+    /// The value must not have been read yet. The walk does not consume it: afterwards, read it
+    /// or move on to the next field or element as usual. Depth counts from the document root,
+    /// and a value at the root also fails if anything follows it.
+    /// </remarks>
+    /// <exception cref="SimdJsonException">
+    /// The value is invalid (the visitor may already have seen the values before the error), or it
+    /// has already been read (<c>-7</c>).
+    /// </exception>
+    public void Visit<TVisitor>(ref TVisitor visitor) where TVisitor : IJsonVisitor
+    {
+        ThrowIfDisposed();
+        VisitContext.Run(ref visitor, Handle, isDocument: false, NanInfinityAllowed);
+    }
+
+    /// <inheritdoc cref="Visit{TVisitor}(ref TVisitor)"/>
+    public void Visit(IJsonVisitor visitor) => Visit(ref visitor);
+
     // ── Internal wildcard trampoline ──────────────────────────────────────────
 
     /// <summary>

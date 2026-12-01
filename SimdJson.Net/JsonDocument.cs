@@ -595,6 +595,48 @@ public sealed class JsonDocument : IDisposable
         finally { gcHandle.Free(); }
     }
 
+    // ── Validation and visiting ───────────────────────────────────────────────
+
+    /// <summary>
+    /// Checks the whole document without materializing it: structure, every string and number,
+    /// <c>true</c>/<c>false</c>/<c>null</c>, nesting depth, and that nothing follows the root.
+    /// On-Demand parsing is lazy, so <c>Parse</c> alone does not find errors in values that are
+    /// never read.
+    /// </summary>
+    /// <remarks>
+    /// The document is rewound before and after, so it can be read normally once validated.
+    /// Values, arrays and objects taken from it earlier become invalid, as with <see cref="Rewind"/>.
+    /// NaN and Infinity are errors unless the parser's <see cref="SimdJsonParser.AllowNanInfinity"/>
+    /// was set.
+    /// </remarks>
+    /// <exception cref="SimdJsonException">The document is invalid; the error is the first one found.</exception>
+    public void Validate()
+    {
+        ObjectDisposedException.ThrowIf(_disposed, this);
+        SimdJsonException.ThrowIfError(NativeMethods.DocumentValidate(Handle, AllowNanInfinity ? 1 : 0));
+    }
+
+    /// <summary>
+    /// Walks the whole document once and calls <paramref name="visitor"/> for every value, in
+    /// document order. See <see cref="IJsonVisitor"/>.
+    /// </summary>
+    /// <remarks>
+    /// The walk creates no values, arrays or objects. The document is rewound before and after, so
+    /// handles taken from it earlier become invalid. A struct visitor's state is preserved across
+    /// the call.
+    /// </remarks>
+    /// <exception cref="SimdJsonException">
+    /// The document is invalid. The visitor may already have seen the values before the error.
+    /// </exception>
+    public void Visit<TVisitor>(ref TVisitor visitor) where TVisitor : IJsonVisitor
+    {
+        ObjectDisposedException.ThrowIf(_disposed, this);
+        VisitContext.Run(ref visitor, Handle, isDocument: true, AllowNanInfinity);
+    }
+
+    /// <inheritdoc cref="Visit{TVisitor}(ref TVisitor)"/>
+    public void Visit(IJsonVisitor visitor) => Visit(ref visitor);
+
     public void Dispose()
     {
         if (_disposed)
