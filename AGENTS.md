@@ -6,7 +6,7 @@ Guidance for AI agents (Codex, Claude, Copilot, etc.) working in this repository
 
 ## Project overview
 
-**SimdJson.Net** is a .NET wrapper for [simdjson](https://github.com/simdjson/simdjson) v5.1.1 that exposes the On-Demand streaming JSON parser.
+**SimdJson.Net** is a .NET wrapper for [simdjson](https://github.com/simdjson/simdjson) v5.3.0 that exposes the On-Demand streaming JSON parser.
 
 ```
 simdjson (C++, FetchContent) ──► SimdJsonNative.dll  (C ABI bridge, CMake)
@@ -31,7 +31,7 @@ simdjson (C++, FetchContent) ──► SimdJsonNative.dll  (C ABI bridge, CMake)
 | `SimdJson.Net.Benchmark/` | BenchmarkDotNet suites: parse, field access, full traversal, NDJSON |
 | `NupkgValidator/` | Consumes the freshly built package and loads the native library on each RID |
 | `.github/workflows/release.yml` | Publishes to NuGet.org and GitHub Packages when a release is published |
-| `SimdJson.Net.Tests/*.cs` | TUnit tests, one file per topic (544 per target framework, 1,632 across net8/net10/net11) |
+| `SimdJson.Net.Tests/*.cs` | TUnit tests, one file per topic (559 per target framework, 1,677 across net8/net10/net11) |
 | `Samples/0N-Name/Program.cs` | 13 standalone demo apps |
 | `docs/` | Per-type API reference; `docs/API.md` is the index |
 | `.github/workflows/build.yml` | CI: builds native libs for 8 RIDs, then runs .NET tests |

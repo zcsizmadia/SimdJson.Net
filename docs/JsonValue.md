@@ -50,7 +50,7 @@ Represents a JSON value at a specific position in an On-Demand document. Can be 
 | `FindFieldUnordered(string)` | Order-insensitive lookup; may rewind |
 | `TryFindFieldUnordered(string, out JsonValue?)` | Non-throwing `FindFieldUnordered` |
 | `AtPointer(string)` | JSON Pointer from this value |
-| `AtPath(string)` | JSONPath from this value |
+| `AtPath(string)` | JSONPath from this value. `"$"` alone returns this value |
 | `TryAtPointer(string, out JsonValue?)` | Non-throwing `AtPointer` |
 | `TryAtPath(string, out JsonValue?)` | Non-throwing `AtPath` |
 

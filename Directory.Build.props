@@ -1,6 +1,6 @@
 <Project>
   <PropertyGroup>
-    <SimdJsonVersion>5.1.1</SimdJsonVersion>
+    <SimdJsonVersion>5.3.0</SimdJsonVersion>
     <Version>$(SimdJsonVersion).1</Version>
   </PropertyGroup>
 

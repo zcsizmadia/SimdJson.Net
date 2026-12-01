@@ -189,4 +189,127 @@ public class UpstreamFixTests
         var ex = await Assert.That(() => doc.GetBool()).Throws<SimdJsonException>();
         await Assert.That(ex!.ErrorCode).IsEqualTo(-2);
     }
+
+    [Test]
+    public async Task GetField_KeyHoldingUnescapedQuote_DoesNotMatchNextValue()
+    {
+        // Before simdjson 5.2.0 (simdjson#3032) the key ran past the closing quote and matched "token".
+        using var parser = new SimdJsonParser();
+        using var doc = parser.Parse("""{"a":1,"token":"s3cr3t"}""");
+        var ex = await Assert.That(() => doc.GetField("token\":")).Throws<SimdJsonException>();
+        await Assert.That(ex!.ErrorCode).IsEqualTo(-3);
+    }
+
+    [Test]
+    public async Task AtPath_KeyHoldingUnescapedQuote_DoesNotMatchNextValue()
+    {
+        using var parser = new SimdJsonParser();
+        using var doc = parser.Parse("""{"a":1,"token":"s3cr3t"}""");
+        var ex = await Assert.That(() => doc.AtPath("$.token\":")).Throws<SimdJsonException>();
+        await Assert.That(ex!.ErrorCode).IsEqualTo(-3);
+    }
+
+    [Test]
+    public async Task AtPath_DollarAlone_SelectsTheRoot()
+    {
+        // simdjson 5.2.0 (simdjson#3071) accepts "$" as the root selector.
+        using var parser = new SimdJsonParser();
+        using var doc = parser.Parse("""{"a":{"b":7}}""");
+        using var root = doc.AtPath("$");
+        await Assert.That(root.ValueKind).IsEqualTo(JsonValueKind.Object);
+        using var a = root.GetField("a");
+        using var self = a.AtPath("$");
+        using var b = self.AtPath("$.b");
+        await Assert.That(b.GetInt64()).IsEqualTo(7L);
+    }
+
+    [Test]
+    public async Task ForEachAtPath_DollarAlone_YieldsTheRootOnce()
+    {
+        using var parser = new SimdJsonParser();
+        using var doc = parser.Parse("[1,2,3]");
+        var kinds = new List<JsonValueKind>();
+        doc.ForEachAtPath("$", v => kinds.Add(v.ValueKind));
+        await Assert.That(kinds).IsEquivalentTo(new[] { JsonValueKind.Array });
+    }
+
+    [Test]
+    [Arguments("$['a']['b']")]
+    [Arguments("$[\"a\"][\"b\"]")]
+    [Arguments("$['a'].b")]
+    public async Task AtPath_BracketQuotedKeys_AreUnquoted(string path)
+    {
+        // Before simdjson 5.2.0 (simdjson#3038) the quotes stayed in the key, so "$['a']['b']"
+        // looked up 'a' and 'b' with their quotes and found the planted 9.
+        using var parser = new SimdJsonParser();
+        using var doc = parser.Parse("""{"a":{"b":1},"'a'":{"'b'":9}}""");
+        using var val = doc.AtPath(path);
+        await Assert.That(val.GetInt64()).IsEqualTo(1L);
+    }
+
+    [Test]
+    public async Task InStringGetters_OnBareNumber_ReportIncorrectType()
+    {
+        // Before simdjson 5.2.0 (simdjson#3018) these skipped the opening quote unchecked and
+        // reported NUMBER_ERROR (-6).
+        using var parser = new SimdJsonParser();
+        using var doc = parser.Parse("""{"a":512,"b":512,"c":512}""");
+        using var a = doc.GetField("a");
+        var ex = await Assert.That(() => a.GetUInt64InString()).Throws<SimdJsonException>();
+        await Assert.That(ex!.ErrorCode).IsEqualTo(-2);
+        using var b = doc.GetField("b");
+        ex = await Assert.That(() => b.GetInt64InString()).Throws<SimdJsonException>();
+        await Assert.That(ex!.ErrorCode).IsEqualTo(-2);
+        using var c = doc.GetField("c");
+        ex = await Assert.That(() => c.GetDoubleInString()).Throws<SimdJsonException>();
+        await Assert.That(ex!.ErrorCode).IsEqualTo(-2);
+    }
+
+    [Test]
+    [Arguments(JsonStreamFormat.CommaDelimited, ",", "\"0123456789abcdefghijklmn\"")]
+    [Arguments(JsonStreamFormat.CommaDelimited, ",", "[1,2,3,4,5,6,7,8,9,10,11]")]
+    public async Task OpenStream_WhitespaceBeforeDocumentCutByBatch_ContinuesTheStream(
+        JsonStreamFormat format, string separator, string middle)
+    {
+        // Before simdjson 5.3.0 (simdjson#3095) a batch holding only white space and the start of
+        // a cut document reported CAPACITY and ended the stream.
+        string json = "\"a\"" + separator + new string(' ', 40) + middle + separator + " \"b\"";
+        using var stream = NdjsonParser.OpenStream(System.Text.Encoding.UTF8.GetBytes(json),
+            new NdjsonParserOptions { StreamFormat = format, BatchSize = 32 });
+
+        await Assert.That(stream.MoveNext()).IsTrue();
+        await Assert.That(stream.Current!.GetString()).IsEqualTo("a");
+        await Assert.That(stream.MoveNext()).IsTrue();
+        await Assert.That(stream.Current!.GetRawJson()).IsEqualTo(middle);
+        await Assert.That(stream.MoveNext()).IsTrue();
+        await Assert.That(stream.Current!.GetString()).IsEqualTo("b");
+        await Assert.That(stream.MoveNext()).IsFalse();
+    }
+
+    [Test]
+    [Arguments("NaN")]
+    [Arguments("nan")]
+    [Arguments("Infinity")]
+    [Arguments("inf")]
+    public async Task ValueKind_NonFiniteToken_IsNumberEvenWhenStrict(string token)
+    {
+        // simdjson 5.3.0 (simdjson#3133) reports NaN and Infinity as numbers when they are compiled
+        // in, which they always are here. Before, "nan" was Null and "NaN"/"Infinity" Unknown.
+        // The getters still reject them unless AllowNanInfinity is set.
+        using var parser = new SimdJsonParser();
+        using var doc = parser.Parse($"{{\"n\":{token}}}");
+        using var val = doc.GetField("n");
+        await Assert.That(val.ValueKind).IsEqualTo(JsonValueKind.Number);
+        await Assert.That(() => val.GetNumberType()).Throws<SimdJsonException>();
+        var ex = await Assert.That(() => val.GetDouble()).Throws<SimdJsonException>();
+        await Assert.That(ex!.ErrorCode).IsEqualTo(-2);
+    }
+
+    [Test]
+    public async Task ValueKind_NonFiniteRoot_IsNumber()
+    {
+        using var parser = new SimdJsonParser();
+        using var doc = parser.Parse("NaN");
+        await Assert.That(doc.ValueKind).IsEqualTo(JsonValueKind.Number);
+    }
 }
