@@ -645,4 +645,18 @@ internal static unsafe partial class NativeMethods
     [LibraryImport(Lib, EntryPoint = "SimdJsonNative_ValueGetStringAllowReplacement")]
     [UnmanagedCallConv(CallConvs = [typeof(System.Runtime.CompilerServices.CallConvCdecl)])]
     internal static partial int ValueGetStringAllowReplacement(nint value, out byte* outPtr, out nuint outLen);
+
+    // ── Validation and visiting ───────────────────────────────────────────
+
+    [LibraryImport(Lib, EntryPoint = "SimdJsonNative_DocumentValidate")]
+    [UnmanagedCallConv(CallConvs = [typeof(System.Runtime.CompilerServices.CallConvCdecl)])]
+    internal static partial int DocumentValidate(nint doc, int allowNanInf);
+
+    [LibraryImport(Lib, EntryPoint = "SimdJsonNative_DocumentVisit")]
+    [UnmanagedCallConv(CallConvs = [typeof(System.Runtime.CompilerServices.CallConvCdecl)])]
+    internal static partial int DocumentVisit(nint doc, int allowNanInf, nint callback, nint context);
+
+    [LibraryImport(Lib, EntryPoint = "SimdJsonNative_ValueVisit")]
+    [UnmanagedCallConv(CallConvs = [typeof(System.Runtime.CompilerServices.CallConvCdecl)])]
+    internal static partial int ValueVisit(nint value, int allowNanInf, nint callback, nint context);
 }

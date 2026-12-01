@@ -50,7 +50,7 @@ Represents a JSON value at a specific position in an On-Demand document. Can be 
 | `FindFieldUnordered(string)` | Order-insensitive lookup; may rewind |
 | `TryFindFieldUnordered(string, out JsonValue?)` | Non-throwing `FindFieldUnordered` |
 | `AtPointer(string)` | JSON Pointer from this value |
-| `AtPath(string)` | JSONPath from this value |
+| `AtPath(string)` | JSONPath from this value. `"$"` alone returns this value |
 | `TryAtPointer(string, out JsonValue?)` | Non-throwing `AtPointer` |
 | `TryAtPath(string, out JsonValue?)` | Non-throwing `AtPath` |
 
@@ -120,6 +120,12 @@ Each returns `false` instead of throwing when the value is not of the requested 
 |--------|-------------|
 | `CountElements()` | Number of elements when this value is an array (full scan, exhausts iterator) |
 | `CountFields()` | Number of fields when this value is an object (full scan, exhausts iterator) |
+
+## Visiting
+
+| Member | Description |
+|--------|-------------|
+| `Visit<TVisitor>(ref TVisitor)` / `Visit(IJsonVisitor)` | Walk this value and everything in it, calling the visitor for every value. The value must not have been read; the walk does not consume it. See [Visiting.md](Visiting.md) |
 
 ## Wildcard path iteration
 

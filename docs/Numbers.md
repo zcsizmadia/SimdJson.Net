@@ -115,7 +115,7 @@ Console.WriteLine(double.IsPositiveInfinity(c.GetDoubleInString())); // true
 | Scope | Captured when a document is created. Changing the flag later does not change existing documents |
 | Streams | `NdjsonParserOptions.AllowNanInfinity` applies it to every stream and NDJSON parsing method |
 
-simdjson recognises these tokens only when a number is read. `ValueKind` reports `Unknown` for a bare `NaN` or `Infinity` (and `Null` for `nan`), and `GetNumberType` throws for them. Read such values with `GetDouble` or `TryGetDouble` directly instead of checking the kind first.
+`ValueKind` reports `Number` for these tokens whether or not the flag is set, because simdjson recognises them at compile time and the flag only applies when a value is read. With the flag off, a `Number` kind is therefore not a promise that `GetDouble` succeeds; use `TryGetDouble` when the input may hold them. `GetNumberType` throws for them in both modes. (Before simdjson 5.3.0, `ValueKind` reported `Unknown` for `NaN` and `Infinity`, and `Null` for `nan`.)
 
 `SimdJsonParser.Shared` is one instance per thread, so setting the flag on it affects only the calling thread. Use a dedicated parser instance instead.
 

@@ -48,7 +48,7 @@ Scalar roots are different: simdjson reports trailing content there itself, as `
 | `FindFieldUnordered(string)` | Order-insensitive lookup; may rewind |
 | `TryFindFieldUnordered(string, out JsonValue?)` | Non-throwing `FindFieldUnordered` |
 | `AtPointer(string)` | RFC 6901 JSON Pointer (e.g. `"/items/0/name"`) |
-| `AtPath(string)` | JSONPath expression (e.g. `"$.items[0].name"`) |
+| `AtPath(string)` | JSONPath expression (e.g. `"$.items[0].name"`, `"$['items'][0]"`). `"$"` alone selects the root |
 | `TryGetField(string, out JsonValue?)` | Non-throwing `GetField` |
 | `TryAtPointer(string, out JsonValue?)` | Non-throwing `AtPointer` |
 | `TryAtPath(string, out JsonValue?)` | Non-throwing `AtPath` |
@@ -123,6 +123,15 @@ For a root whose `GetNumberType()` is `BigInteger`, use `GetRawJsonToken()` to p
 
 > After calling `CountElements`/`CountFields` the iterator is exhausted. Call `Rewind()` to reset.
 
+## Validation and visiting
+
+| Member | Description |
+|--------|-------------|
+| `Validate()` | Check the whole document (structure, strings, numbers, depth, trailing content) without materializing it. Rewinds before and after |
+| `Visit<TVisitor>(ref TVisitor)` / `Visit(IJsonVisitor)` | Walk the whole document once, calling the visitor for every value. Rewinds before and after |
+
+See [Visiting.md](Visiting.md).
+
 ## Wildcard path iteration
 
 | Member | Description |
@@ -133,6 +142,7 @@ Supported path patterns:
 
 | Pattern | Matches |
 |---------|---------|
+| `$` | The root itself, once |
 | `$[*]` | Every element of the root array |
 | `$.*` | Every field value of the root object |
 | `$.items[*]` | Every element of the `items` array |
