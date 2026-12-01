@@ -121,6 +121,12 @@ Each returns `false` instead of throwing when the value is not of the requested 
 | `CountElements()` | Number of elements when this value is an array (full scan, exhausts iterator) |
 | `CountFields()` | Number of fields when this value is an object (full scan, exhausts iterator) |
 
+## Visiting
+
+| Member | Description |
+|--------|-------------|
+| `Visit<TVisitor>(ref TVisitor)` / `Visit(IJsonVisitor)` | Walk this value and everything in it, calling the visitor for every value. The value must not have been read; the walk does not consume it. See [Visiting.md](Visiting.md) |
+
 ## Wildcard path iteration
 
 | Member | Description |

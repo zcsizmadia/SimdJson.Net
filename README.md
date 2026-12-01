@@ -87,6 +87,7 @@ Full API reference and design notes live in the [`docs/`](docs/) folder:
 | [docs/Numbers.md](docs/Numbers.md) | `JsonNumberType`, `JsonNumber` struct |
 | [docs/NdjsonParser.md](docs/NdjsonParser.md) | NDJSON — streaming, parallel, and in-memory `iterate_many` batching |
 | [docs/Types.md](docs/Types.md) | `JsonValueKind`, `JsonProperty`, `SimdJsonException` error codes |
+| [docs/Visiting.md](docs/Visiting.md) | `Validate()` and the `IJsonVisitor` walk over a whole document |
 | [docs/DesignNotes.md](docs/DesignNotes.md) | Thread safety, forward-only iteration, dispose rules, pitfalls |
 
 ## Samples

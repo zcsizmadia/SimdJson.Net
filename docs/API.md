@@ -16,6 +16,7 @@ Complete reference for the `SimdJson.Net` public API.
 | `JsonStreamFormat` | Delimiter modes for the in-memory batching parser |
 | [Numbers](Numbers.md) | `JsonNumberType` enum and `JsonNumber` struct |
 | [Types & Errors](Types.md) | `JsonValueKind`, `JsonProperty`, `SimdJsonException` error codes |
+| [Validating and visiting](Visiting.md) | `JsonDocument.Validate()`, `IJsonVisitor` and `Visit` |
 
 ## Key concepts
 
@@ -72,6 +73,14 @@ foreach (var prop in obj) { ...; prop.Value.Dispose(); }
 using var v = doc.AtPointer("/store/items/0/name"); // RFC 6901
 using var v = doc.AtPath("$.store.items[0].name");  // JSONPath
 doc.TryAtPointer("/optional", out var v);
+```
+
+### Validating and visiting
+
+```csharp
+doc.Validate();               // check the whole document; Parse alone is lazy
+doc.Visit(ref myVisitor);     // every value, in order, via IJsonVisitor
+val.Visit(ref myVisitor);     // one value and its contents
 ```
 
 ### Numbers

@@ -858,6 +858,61 @@ SJNATIVE_API SimdJsonError SJNATIVE_CALL SimdJsonNative_ValueGetUInt32(
 SJNATIVE_API SimdJsonError SJNATIVE_CALL SimdJsonNative_ValueGetStringAllowReplacement(
     SimdJsonValue value, const char** out_ptr, size_t* out_len);
 
+// ─── Validation and visiting ─────────────────────────────────────────────────
+
+/**
+ * Checks the whole document: structure, strings, numbers, atoms, depth and trailing content.
+ * The document is rewound before and after, so handles taken from it earlier are invalidated.
+ * With allow_nan_inf == 0, NaN and Infinity are rejected as a number error.
+ */
+SJNATIVE_API SimdJsonError SJNATIVE_CALL SimdJsonNative_DocumentValidate(
+    SimdJsonDocument doc, int32_t allow_nan_inf);
+
+typedef enum SimdJsonVisitKind {
+    SIMDJSON_VISIT_OBJECT_START = 1,
+    SIMDJSON_VISIT_OBJECT_END   = 2,  /* length = member count */
+    SIMDJSON_VISIT_ARRAY_START  = 3,
+    SIMDJSON_VISIT_ARRAY_END    = 4,  /* length = element count */
+    SIMDJSON_VISIT_KEY          = 5,  /* str, length (unescaped UTF-8) */
+    SIMDJSON_VISIT_STRING       = 6,  /* str, length (unescaped UTF-8) */
+    SIMDJSON_VISIT_INT64        = 7,
+    SIMDJSON_VISIT_UINT64       = 8,
+    SIMDJSON_VISIT_DOUBLE       = 9,
+    SIMDJSON_VISIT_TRUE         = 10,
+    SIMDJSON_VISIT_FALSE        = 11,
+    SIMDJSON_VISIT_NULL         = 12
+} SimdJsonVisitKind;
+
+/** One visited token. 16 bytes; strings point into the document or the parser's string buffer. */
+typedef struct SimdJsonVisitToken {
+    int32_t  kind;
+    uint32_t length;
+    union {
+        int64_t     i64;
+        uint64_t    u64;
+        double      f64;
+        const char* str;
+    } value;
+} SimdJsonVisitToken;
+
+/**
+ * Receives visited tokens in document order, in batches. The strings stay valid until the visit
+ * returns. A non-zero return stops the walk; the visit call then returns a non-zero error.
+ */
+typedef int32_t (SJNATIVE_CALL *SimdJsonVisitCallback)(
+    const SimdJsonVisitToken* tokens, size_t count, void* context);
+
+/**
+ * Walks the whole document once and hands every value to callback, in batches. The document is
+ * rewound before and after. Tokens before the first error may already have been delivered.
+ */
+SJNATIVE_API SimdJsonError SJNATIVE_CALL SimdJsonNative_DocumentVisit(
+    SimdJsonDocument doc, int32_t allow_nan_inf, SimdJsonVisitCallback callback, void* context);
+
+/** Walks one value that has not been read yet. It does not move the iterator. */
+SJNATIVE_API SimdJsonError SJNATIVE_CALL SimdJsonNative_ValueVisit(
+    SimdJsonValue value, int32_t allow_nan_inf, SimdJsonVisitCallback callback, void* context);
+
 #ifdef __cplusplus
 } // extern "C"
 #endif
