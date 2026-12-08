@@ -6,7 +6,7 @@ Guidance for AI agents (Codex, Claude, Copilot, etc.) working in this repository
 
 ## Project overview
 
-**SimdJson.Net** is a .NET wrapper for [simdjson](https://github.com/simdjson/simdjson) v5.3.0 that exposes the On-Demand streaming JSON parser.
+**SimdJson.Net** is a .NET wrapper for [simdjson](https://github.com/simdjson/simdjson) v5.4.1 that exposes the On-Demand streaming JSON parser.
 
 ```
 simdjson (C++, FetchContent) ──► SimdJsonNative.dll  (C ABI bridge, CMake)
@@ -31,7 +31,7 @@ simdjson (C++, FetchContent) ──► SimdJsonNative.dll  (C ABI bridge, CMake)
 | `SimdJson.Net.Benchmark/` | BenchmarkDotNet suites: parse, field access, full traversal, NDJSON |
 | `NupkgValidator/` | Consumes the freshly built package and loads the native library on each RID |
 | `.github/workflows/release.yml` | Publishes to NuGet.org and GitHub Packages when a release is published |
-| `SimdJson.Net.Tests/*.cs` | TUnit tests, one file per topic (599 per target framework, 1,797 across net8/net10/net11) |
+| `SimdJson.Net.Tests/*.cs` | TUnit tests, one file per topic (600 per target framework, 1,800 across net8/net10/net11) |
 | `Samples/0N-Name/Program.cs` | 13 standalone demo apps |
 | `docs/` | Per-type API reference; `docs/API.md` is the index |
 | `.github/workflows/build.yml` | CI: builds native libs for 8 RIDs, then runs .NET tests |
@@ -93,7 +93,7 @@ struct BridgeObject   { ondemand::object object; };
 
 ### Stream recovery
 
-When a lookup fails, simdjson's `json_iterator::abandon()` sets the document's depth to 0 **and its parser pointer to null**. `document_stream` never restores that pointer. Before simdjson 5.0.6 continuing the same stream yielded phantom documents and then a null-parser access violation; since 5.0.6 (simdjson#2948) the stream instead stops with an error at that document, which would still end the caller's iteration. `SimdJsonNative_StreamNext` therefore checks `current_depth() == 0` on the previous document before advancing. If it is abandoned, it destroys the stream and restarts `iterate_many` at the next document boundary (`stream_resume_offset`), and `BridgeStream::base` is added back to `CurrentIndex` and the size so offsets stay relative to the original input. Do not try to repair the iterator in place: `document::rewind()` dereferences the same null pointer. Destroy the old stream with its destructor, never by assigning a new one over it: the defaulted move assignment overwrites `buf` and `len` before it stops the stage 1 thread, which may still be reading them for the next batch (an intermittent access violation since 5.2.0, whose `end_batch_before_invalid_tail` reads `buf` again after stage 1).
+When a lookup fails, simdjson's `json_iterator::abandon()` sets the document's depth to 0 **and its parser pointer to null**. `document_stream` never restores that pointer. Before simdjson 5.0.6 continuing the same stream yielded phantom documents and then a null-parser access violation; since 5.0.6 (simdjson#2948) the stream instead stops with an error at that document, which would still end the caller's iteration. `SimdJsonNative_StreamNext` therefore checks `current_depth() == 0` on the previous document before advancing. If it is abandoned, it releases the stream and restarts `iterate_many` at the next document boundary (`stream_resume_offset`), and `BridgeStream::base` is added back to `CurrentIndex` and the size so offsets stay relative to the original input. Do not try to repair the iterator in place: `document::rewind()` dereferences the same null pointer. Releasing the old stream by move assignment is safe since simdjson 5.4.0 (simdjson#3165), which stops the stage 1 thread before moving any field; 5.2.0 to 5.3.0 crashed intermittently there (simdjson#3159).
 
 Two consequences of the `BridgeDocument` shape worth knowing:
 

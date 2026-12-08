@@ -445,11 +445,8 @@ extern "C" SimdJsonError SJNATIVE_CALL SimdJsonNative_StreamNext(
                 const size_t total = bs->json_buf.size();
                 const size_t resume = stream_resume_offset(
                     data, total, bs->base + bs->current.current_index(), bs->format);
-                // Destroy the old stream before the parser is used for a new one. Its destructor
-                // joins the stage 1 thread first. A move assignment would not: it overwrites buf
-                // and len while that thread may still be reading them for the next batch.
-                bs->stream.~document_stream();
-                new (&bs->stream) simdjson::ondemand::document_stream();
+                // Release the old stream, and its stage 1 thread, before the parser is reused.
+                bs->stream = simdjson::ondemand::document_stream();
                 if (resume >= total) {
                     bs->finished = true;
                     *out_done = 1;
