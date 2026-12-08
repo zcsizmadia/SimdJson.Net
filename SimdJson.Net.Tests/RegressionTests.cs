@@ -287,6 +287,23 @@ public class UpstreamFixTests
     }
 
     [Test]
+    public async Task OpenStream_CommaDelimitedStringCutByBatchAfterCommas_IsOneDocument()
+    {
+        // Before simdjson 5.4.1 (simdjson#3170) a batch holding only commas and the start of a
+        // string cut by the batch end resumed inside the string and parsed its contents as
+        // documents: [1, 2, 3], then aaaaa, and 42 was lost.
+        string json = "," + new string(' ', 29) + "\" [1, 2, 3], aaaaa, \" , 42";
+        using var stream = NdjsonParser.OpenStream(System.Text.Encoding.UTF8.GetBytes(json),
+            new NdjsonParserOptions { StreamFormat = JsonStreamFormat.CommaDelimited, BatchSize = 32 });
+
+        await Assert.That(stream.MoveNext()).IsTrue();
+        await Assert.That(stream.Current!.GetString()).IsEqualTo(" [1, 2, 3], aaaaa, ");
+        await Assert.That(stream.MoveNext()).IsTrue();
+        await Assert.That(stream.Current!.GetInt64()).IsEqualTo(42L);
+        await Assert.That(stream.MoveNext()).IsFalse();
+    }
+
+    [Test]
     [Arguments("NaN")]
     [Arguments("nan")]
     [Arguments("Infinity")]
