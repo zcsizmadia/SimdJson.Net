@@ -434,15 +434,25 @@ extern "C" SimdJsonError SJNATIVE_CALL SimdJsonNative_StreamNext(
             bs->end     = bs->stream.end();
             bs->started = true;
         } else {
-            bool abandoned = false;
+            const uint8_t* data = reinterpret_cast<const uint8_t*>(bs->json_buf.data());
+            const size_t total = bs->json_buf.size();
+            bool must_restart = false;
             {
                 auto previous = *bs->current;
                 simdjson::ondemand::document_reference prev_ref;
-                abandoned = !previous.get(prev_ref) && prev_ref.current_depth() == 0;
+                const auto error = previous.get(prev_ref);
+                if (!error) {
+                    must_restart = prev_ref.current_depth() == 0;
+                } else if (error == simdjson::TAPE_ERROR &&
+                           bs->format == simdjson::stream_format::newline_delimited) {
+                    // Since simdjson 5.5.0 stray punctuation where a document should start is an
+                    // error of the stream, which ends it. The next line is still a safe boundary.
+                    const size_t at = bs->base + bs->current.current_index();
+                    must_restart = at < total && (data[at] == ':' || data[at] == ',' ||
+                                                  data[at] == ']' || data[at] == '}');
+                }
             }
-            if (abandoned) {
-                const uint8_t* data = reinterpret_cast<const uint8_t*>(bs->json_buf.data());
-                const size_t total = bs->json_buf.size();
+            if (must_restart) {
                 const size_t resume = stream_resume_offset(
                     data, total, bs->base + bs->current.current_index(), bs->format);
                 // Release the old stream, and its stage 1 thread, before the parser is reused.
