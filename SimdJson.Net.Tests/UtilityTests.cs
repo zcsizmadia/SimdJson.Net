@@ -95,3 +95,74 @@ public class Utf8ValidationTests
 }
 
 // ─── Object Reset tests ───────────────────────────────────────────────────────
+
+public class StripCommentsTests
+{
+    [Test]
+    [Arguments("[1] // x", "[1]     ")]
+    [Arguments("[1,/* x */2]", "[1,       2]")]
+    [Arguments("[1, 2,]", "[1, 2 ]")]
+    [Arguments("{\"a\":1, /* x */ }", "{\"a\":1          }")]
+    [Arguments("// x\r\n[1]", "    \r\n[1]")]
+    [Arguments("{\"u\":\"http://x/*y*/,]\"}", "{\"u\":\"http://x/*y*/,]\"}")]
+    [Arguments("[1,,]", "[1,,]")]
+    [Arguments("[,]", "[,]")]
+    [Arguments("", "")]
+    public async Task StripComments_ReplacesCommentsAndTrailingCommasWithSpaces(string json, string expected)
+    {
+        await Assert.That(SimdJsonParser.StripComments(json)).IsEqualTo(expected);
+
+        var utf8 = SimdJsonParser.StripCommentsUtf8(System.Text.Encoding.UTF8.GetBytes(json));
+        await Assert.That(System.Text.Encoding.UTF8.GetString(utf8)).IsEqualTo(expected);
+    }
+
+    [Test]
+    public async Task StripComments_ResultParses()
+    {
+        string json = SimdJsonParser.StripComments("""
+            {
+                // The port.
+                "port": 8080, /* default */
+                "url": "https://example.com/",
+            }
+            """);
+        using var parser = new SimdJsonParser();
+        using var doc = parser.Parse(json);
+        using var port = doc.GetField("port");
+        await Assert.That(port.GetInt64()).IsEqualTo(8080L);
+        using var url = doc.GetField("url");
+        await Assert.That(url.GetString()).IsEqualTo("https://example.com/");
+    }
+
+    [Test]
+    public async Task StripCommentsUtf8_NonAsciiComment_KeepsLengthAndInput()
+    {
+        byte[] input = System.Text.Encoding.UTF8.GetBytes("[1, /* h\u00e9 \u20ac */ \"\u00e9\"]");
+        byte[] copy = [.. input];
+
+        var result = SimdJsonParser.StripCommentsUtf8(input);
+
+        await Assert.That(result.Length).IsEqualTo(input.Length);
+        await Assert.That(input.AsSpan().SequenceEqual(copy)).IsTrue();
+        await Assert.That(System.Text.Encoding.UTF8.GetString(result).Replace(" ", "")).IsEqualTo("[1,\"\u00e9\"]");
+    }
+
+    [Test]
+    [Arguments("[1] /* x", -15)]
+    [Arguments("[\"x", -6)]
+    public async Task StripComments_UnclosedInput_Throws(string json, int errorCode)
+    {
+        var ex = await Assert.That(() => SimdJsonParser.StripComments(json)).Throws<SimdJsonException>();
+        await Assert.That(ex!.ErrorCode).IsEqualTo(errorCode);
+
+        ex = await Assert.That(() => SimdJsonParser.StripCommentsUtf8(System.Text.Encoding.UTF8.GetBytes(json)))
+            .Throws<SimdJsonException>();
+        await Assert.That(ex!.ErrorCode).IsEqualTo(errorCode);
+    }
+
+    [Test]
+    public async Task StripComments_Null_Throws()
+    {
+        await Assert.That(() => SimdJsonParser.StripComments(null!)).Throws<ArgumentNullException>();
+    }
+}

@@ -64,6 +64,7 @@ typedef int32_t SimdJsonError;
 #define SIMDJSON_BRIDGE_ERR_DEPTH             -12  // DEPTH_ERROR
 #define SIMDJSON_BRIDGE_ERR_TRAILING_CONTENT  -13  // TRAILING_CONTENT
 #define SIMDJSON_BRIDGE_ERR_INSUFFICIENT_PADDING -14 // INSUFFICIENT_PADDING
+#define SIMDJSON_BRIDGE_ERR_UNCLOSED_COMMENT  -15  // UNCLOSED_COMMENT
 #define SIMDJSON_BRIDGE_ERR_UNKNOWN           -99
 
 /**
@@ -515,6 +516,13 @@ SJNATIVE_API SimdJsonError SJNATIVE_CALL SimdJsonNative_ObjectReset(SimdJsonObje
  */
 SJNATIVE_API SimdJsonError SJNATIVE_CALL SimdJsonNative_Minify(
     const char* src, size_t src_len, char* dst, size_t* out_new_len);
+
+/**
+ * Copies JSON with comments (JSONC) to dst, overwriting comments and trailing commas with spaces.
+ * dst must point to a buffer of at least len bytes: src itself, or one that does not overlap it.
+ */
+SJNATIVE_API SimdJsonError SJNATIVE_CALL SimdJsonNative_StripComments(
+    const char* src, char* dst, size_t len);
 
 /**
  * Returns 1 if the bytes constitute valid UTF-8, 0 otherwise.

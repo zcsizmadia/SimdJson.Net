@@ -97,6 +97,7 @@ JsonNumber n = val.GetNumber();
 SimdJsonParser.GetVersion();           // "5.5.0"
 SimdJsonParser.ActiveImplementation;   // "haswell" — SIMD kernel in use
 SimdJsonParser.Minify(json);
+SimdJsonParser.StripComments(jsonc);   // JSONC to JSON: comments and trailing commas become spaces
 SimdJsonParser.ValidateUtf8(bytes);
 
 parser.Allocate(capacity: 4 * 1024 * 1024, maxDepth: 64);

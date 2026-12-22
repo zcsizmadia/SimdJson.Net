@@ -559,6 +559,64 @@ public sealed class SimdJsonParser : IDisposable
     }
 
     /// <summary>
+    /// Replaces the comments and trailing commas of a JSON text (JSONC) with spaces, so that it
+    /// can be parsed as JSON.
+    /// </summary>
+    /// <remarks>
+    /// Handles <c>//</c> and <c>/* */</c> comments. Comments inside strings are left alone, and line
+    /// breaks are kept. The JSON is not validated. A non-ASCII character in a comment becomes one
+    /// space per UTF-8 byte, so the string can grow; <see cref="StripCommentsUtf8"/> keeps every
+    /// offset.
+    /// </remarks>
+    /// <param name="json">The JSON text with comments.</param>
+    /// <returns>The JSON text without comments or trailing commas.</returns>
+    /// <exception cref="SimdJsonException">The text ends inside a block comment or a string.</exception>
+    public static unsafe string StripComments(string json)
+    {
+        ArgumentNullException.ThrowIfNull(json);
+        byte[] buffer = System.Buffers.ArrayPool<byte>.Shared.Rent(Encoding.UTF8.GetMaxByteCount(json.Length));
+        try
+        {
+            int length = Encoding.UTF8.GetBytes(json, buffer);
+            fixed (byte* p = buffer)
+            {
+                SimdJsonException.ThrowIfError(NativeMethods.StripComments(p, p, (nuint)length));
+            }
+            return Encoding.UTF8.GetString(buffer, 0, length);
+        }
+        finally
+        {
+            System.Buffers.ArrayPool<byte>.Shared.Return(buffer);
+        }
+    }
+
+    /// <summary>
+    /// Replaces the comments and trailing commas of a UTF-8 JSON text (JSONC) with spaces, so that
+    /// it can be parsed as JSON. The length, byte offsets and line numbers do not change.
+    /// </summary>
+    /// <remarks>
+    /// Handles <c>//</c> and <c>/* */</c> comments. Comments inside strings are left alone. The JSON
+    /// is not validated.
+    /// </remarks>
+    /// <param name="utf8Json">The UTF-8 encoded JSON text with comments. It is not modified.</param>
+    /// <returns>A new byte array of the same length, without comments or trailing commas.</returns>
+    /// <exception cref="SimdJsonException">The text ends inside a block comment or a string.</exception>
+    public static unsafe byte[] StripCommentsUtf8(ReadOnlySpan<byte> utf8Json)
+    {
+        if (utf8Json.IsEmpty)
+        {
+            return [];
+        }
+
+        byte[] result = GC.AllocateUninitializedArray<byte>(utf8Json.Length);
+        fixed (byte* pIn = utf8Json, pOut = result)
+        {
+            SimdJsonException.ThrowIfError(NativeMethods.StripComments(pIn, pOut, (nuint)utf8Json.Length));
+        }
+        return result;
+    }
+
+    /// <summary>
     /// Returns <see langword="true"/> if the given bytes constitute valid UTF-8.
     /// This performs pure UTF-8 validation without parsing JSON.
     /// </summary>
