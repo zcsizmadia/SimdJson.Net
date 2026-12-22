@@ -92,6 +92,7 @@ parser.Allocate(capacity: 4 * 1024 * 1024, maxDepth: 64);
 | `MinifyUtf8(ReadOnlySpan<byte>)` | Minify UTF-8 JSON bytes; returns `byte[]` |
 | `StripComments(string)` | Replace `//` and `/* */` comments and trailing commas (JSONC) with spaces; returns a `string`. Throws `-15` if a block comment is not closed |
 | `StripCommentsUtf8(ReadOnlySpan<byte>)` | As `StripComments` for UTF-8 bytes; returns a `byte[]` of the same length, so byte offsets do not change |
+| `StripCommentsInPlace(Span<byte>)` | As `StripCommentsUtf8`, but overwrites the buffer instead of allocating; use it before `ParseInPlace`, passing only the JSON and not the padding |
 | `ValidateUtf8(ReadOnlySpan<byte>)` | Returns `true` if the bytes are valid UTF-8 |
 | `ValidateUtf8(string)` | UTF-8 validation for a .NET string |
 
