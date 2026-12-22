@@ -304,6 +304,43 @@ public class UpstreamFixTests
     }
 
     [Test]
+    [Arguments("{\"a\":1}\n:\n{\"a\":3}", 0)]
+    [Arguments("{\"a\":1}\n:\n{\"a\":3}", 32)]
+    [Arguments(":\n{\"a\":1}\n{\"a\":3}", 0)]
+    [Arguments("{\"a\":1}\n: 7\n:\n{\"a\":3}\n:", 0)]
+    [Arguments("{\"a\":1}\n: 7\n:\n{\"a\":3}\n:", 32)]
+    [Arguments("{\"a\":1}\n,\n{\"a\":3}\n,", 0)]
+    [Arguments("{\"a\":1}\n                              \n:\n{\"a\":3}", 32)]
+    public async Task Parse_NewlineDelimitedStrayPunctuationLine_SkipsOnlyThatLine(string json, int batchSize)
+    {
+        // Since simdjson 5.5.0 (simdjson#3250) a stray colon is an error of the stream rather than
+        // a bad document, which ended the iteration and lost the lines after it.
+        var values = NdjsonParser.Parse(System.Text.Encoding.UTF8.GetBytes(json),
+            static doc =>
+            {
+                using var val = doc.GetField("a");
+                return val.GetInt64();
+            },
+            new NdjsonParserOptions { StreamFormat = JsonStreamFormat.NewlineDelimited, BatchSize = batchSize });
+
+        await Assert.That(string.Join(",", values)).IsEqualTo("1,3");
+    }
+
+    [Test]
+    public async Task OpenStream_NewlineDelimitedStrayColon_ThrowsThenContinuesAtTheNextLine()
+    {
+        using var stream = NdjsonParser.OpenStream("{\"a\":1}\n:\n{\"a\":3}"u8,
+            new NdjsonParserOptions { StreamFormat = JsonStreamFormat.NewlineDelimited });
+
+        await Assert.That(stream.MoveNext()).IsTrue();
+        var ex = await Assert.That(() => stream.MoveNext()).Throws<SimdJsonException>();
+        await Assert.That(ex!.ErrorCode).IsEqualTo(-6);
+        await Assert.That(stream.MoveNext()).IsTrue();
+        await Assert.That(stream.CurrentIndex).IsEqualTo((nuint)10);
+        await Assert.That(stream.MoveNext()).IsFalse();
+    }
+
+    [Test]
     [Arguments("NaN")]
     [Arguments("nan")]
     [Arguments("Infinity")]
