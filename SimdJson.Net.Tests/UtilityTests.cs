@@ -114,6 +114,27 @@ public class StripCommentsTests
 
         var utf8 = SimdJsonParser.StripCommentsUtf8(System.Text.Encoding.UTF8.GetBytes(json));
         await Assert.That(System.Text.Encoding.UTF8.GetString(utf8)).IsEqualTo(expected);
+
+        byte[] buffer = System.Text.Encoding.UTF8.GetBytes(json);
+        SimdJsonParser.StripCommentsInPlace(buffer);
+        await Assert.That(System.Text.Encoding.UTF8.GetString(buffer)).IsEqualTo(expected);
+    }
+
+    [Test]
+    public async Task StripCommentsInPlace_ThenParseInPlace_LeavesThePaddingAlone()
+    {
+        byte[] json = System.Text.Encoding.UTF8.GetBytes("{\"a\":[1,2,], /* x */ \"b\":3, // y\n}");
+        byte[] buffer = new byte[json.Length + SimdJsonParser.RequiredPadding];
+        buffer.AsSpan().Fill((byte)'/');
+        json.CopyTo(buffer, 0);
+
+        SimdJsonParser.StripCommentsInPlace(buffer.AsSpan(0, json.Length));
+
+        await Assert.That(buffer.AsSpan(json.Length).IndexOfAnyExcept((byte)'/')).IsEqualTo(-1);
+        using var parser = new SimdJsonParser();
+        using var doc = parser.ParseInPlace(buffer, json.Length);
+        using var b = doc.GetField("b");
+        await Assert.That(b.GetInt64()).IsEqualTo(3L);
     }
 
     [Test]
@@ -156,6 +177,10 @@ public class StripCommentsTests
         await Assert.That(ex!.ErrorCode).IsEqualTo(errorCode);
 
         ex = await Assert.That(() => SimdJsonParser.StripCommentsUtf8(System.Text.Encoding.UTF8.GetBytes(json)))
+            .Throws<SimdJsonException>();
+        await Assert.That(ex!.ErrorCode).IsEqualTo(errorCode);
+
+        ex = await Assert.That(() => SimdJsonParser.StripCommentsInPlace(System.Text.Encoding.UTF8.GetBytes(json)))
             .Throws<SimdJsonException>();
         await Assert.That(ex!.ErrorCode).IsEqualTo(errorCode);
     }

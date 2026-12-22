@@ -617,6 +617,29 @@ public sealed class SimdJsonParser : IDisposable
     }
 
     /// <summary>
+    /// As <see cref="StripCommentsUtf8"/>, but overwrites <paramref name="utf8Json"/> instead of
+    /// allocating. Use it before <see cref="ParseInPlace"/> to parse JSONC without a copy.
+    /// </summary>
+    /// <param name="utf8Json">
+    /// The UTF-8 encoded JSON text with comments, without any padding that follows it.
+    /// </param>
+    /// <exception cref="SimdJsonException">
+    /// The text ends inside a block comment or a string. The buffer may already be partly modified.
+    /// </exception>
+    public static unsafe void StripCommentsInPlace(Span<byte> utf8Json)
+    {
+        if (utf8Json.IsEmpty)
+        {
+            return;
+        }
+
+        fixed (byte* p = utf8Json)
+        {
+            SimdJsonException.ThrowIfError(NativeMethods.StripComments(p, p, (nuint)utf8Json.Length));
+        }
+    }
+
+    /// <summary>
     /// Returns <see langword="true"/> if the given bytes constitute valid UTF-8.
     /// This performs pure UTF-8 validation without parsing JSON.
     /// </summary>
