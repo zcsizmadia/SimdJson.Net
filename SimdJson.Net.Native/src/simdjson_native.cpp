@@ -51,6 +51,7 @@ static SimdJsonError translate_error(simdjson::error_code ec) noexcept {
         case DEPTH_ERROR:                return SIMDJSON_BRIDGE_ERR_DEPTH;
         case INSUFFICIENT_PADDING:       return SIMDJSON_BRIDGE_ERR_INSUFFICIENT_PADDING;
         case TRAILING_CONTENT:           return SIMDJSON_BRIDGE_ERR_TRAILING_CONTENT;
+        case UNCLOSED_COMMENT:           return SIMDJSON_BRIDGE_ERR_UNCLOSED_COMMENT;
         default:
             // No dedicated bridge code. Rather than collapsing every remaining error to a
             // single opaque value, encode the simdjson code so the caller can recover
@@ -1405,6 +1406,14 @@ extern "C" SimdJsonError SJNATIVE_CALL SimdJsonNative_Minify(
     CHECK_NULL(out_new_len);
     auto err = simdjson::minify(src, src_len, dst, *out_new_len);
     return translate_error(err);
+}
+
+extern "C" SimdJsonError SJNATIVE_CALL SimdJsonNative_StripComments(
+    const char* src, char* dst, size_t len)
+{
+    CHECK_NULL(src);
+    CHECK_NULL(dst);
+    return translate_error(simdjson::strip_comments(src, dst, len));
 }
 
 extern "C" int32_t SJNATIVE_CALL SimdJsonNative_ValidateUtf8(

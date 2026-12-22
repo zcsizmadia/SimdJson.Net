@@ -358,6 +358,10 @@ internal static unsafe partial class NativeMethods
     [UnmanagedCallConv(CallConvs = [typeof(System.Runtime.CompilerServices.CallConvCdecl)])]
     internal static partial int Minify(byte* src, nuint srcLen, byte* dst, out nuint outNewLen);
 
+    [LibraryImport(Lib, EntryPoint = "SimdJsonNative_StripComments")]
+    [UnmanagedCallConv(CallConvs = [typeof(System.Runtime.CompilerServices.CallConvCdecl)])]
+    internal static partial int StripComments(byte* src, byte* dst, nuint len);
+
     [LibraryImport(Lib, EntryPoint = "SimdJsonNative_ValidateUtf8")]
     [UnmanagedCallConv(CallConvs = [typeof(System.Runtime.CompilerServices.CallConvCdecl)])]
     internal static partial int ValidateUtf8(byte* src, nuint srcLen);

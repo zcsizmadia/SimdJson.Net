@@ -90,6 +90,8 @@ parser.Allocate(capacity: 4 * 1024 * 1024, maxDepth: 64);
 | `ActiveImplementation` | Name of the SIMD kernel selected for this machine |
 | `Minify(string)` | Remove all insignificant whitespace; returns a `string` |
 | `MinifyUtf8(ReadOnlySpan<byte>)` | Minify UTF-8 JSON bytes; returns `byte[]` |
+| `StripComments(string)` | Replace `//` and `/* */` comments and trailing commas (JSONC) with spaces; returns a `string`. Throws `-15` if a block comment is not closed |
+| `StripCommentsUtf8(ReadOnlySpan<byte>)` | As `StripComments` for UTF-8 bytes; returns a `byte[]` of the same length, so byte offsets do not change |
 | `ValidateUtf8(ReadOnlySpan<byte>)` | Returns `true` if the bytes are valid UTF-8 |
 | `ValidateUtf8(string)` | UTF-8 validation for a .NET string |
 
@@ -119,6 +121,7 @@ using var doc3 = await parser.ParseAsync(file, cancellationToken);
 
 // Utilities
 string mini = SimdJsonParser.Minify("""{ "a" : 1 , "b" : 2 }"""); // {"a":1,"b":2}
+string json = SimdJsonParser.StripComments("""{ "a": 1, /* note */ }"""); // comment and last comma become spaces
 bool ok      = SimdJsonParser.ValidateUtf8(someBytes);
 string ver   = SimdJsonParser.GetVersion();  // "5.5.0"
 ```

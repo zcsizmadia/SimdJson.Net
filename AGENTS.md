@@ -31,7 +31,7 @@ simdjson (C++, FetchContent) ──► SimdJsonNative.dll  (C ABI bridge, CMake)
 | `SimdJson.Net.Benchmark/` | BenchmarkDotNet suites: parse, field access, full traversal, NDJSON |
 | `NupkgValidator/` | Consumes the freshly built package and loads the native library on each RID |
 | `.github/workflows/release.yml` | Publishes to NuGet.org and GitHub Packages when a release is published |
-| `SimdJson.Net.Tests/*.cs` | TUnit tests, one file per topic (608 per target framework, 1,824 across net8/net10/net11) |
+| `SimdJson.Net.Tests/*.cs` | TUnit tests, one file per topic (622 per target framework, 1,866 across net8/net10/net11) |
 | `Samples/0N-Name/Program.cs` | 13 standalone demo apps |
 | `docs/` | Per-type API reference; `docs/API.md` is the index |
 | `.github/workflows/build.yml` | CI: builds native libs for 8 RIDs, then runs .NET tests |
@@ -271,6 +271,7 @@ Run on a specific TFM: `dotnet test SimdJson.Net.Tests -f net10.0`
 | `-12` | `DEPTH_ERROR` | Nesting deeper than the parser's max depth |
 | `-13` | `TRAILING_CONTENT` | Extra content after the JSON value |
 | `-14` | `INSUFFICIENT_PADDING` | Buffer lacks the padding `ParseInPlace` requires |
+| `-15` | `UNCLOSED_COMMENT` | `StripComments` input ends inside a block comment |
 | `-99` | *(unknown)* | Unrecognised simdjson error |
 
 When adding a bridge function, make sure any new simdjson `error_code` it can return is handled in
