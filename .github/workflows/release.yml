@@ -39,7 +39,7 @@ jobs:
           check_artifacts: true    # Ensures the workflow actually has the named artifact
           search_artifacts: true   # Finds the latest run that actually contains this artifact
 
-      - name: Check nupkg version
+      - name: Check nupkg version and commit
         shell: bash
         run: |
           # Get version from the tag (stripping 'v' prefix if present)
@@ -63,6 +63,14 @@ jobs:
           # Verify the file exists with that version
           if [[ ! -f "$TARGET_NUPKG" ]]; then
             echo "::error::Could not find nupkg for version $TAG_VERSION in downloaded artifacts"
+            exit 1
+          fi
+
+          # The download takes the latest successful main build, which is an older one while the
+          # build of the tagged commit is still running or has failed.
+          NUPKG_COMMIT="$(unzip -p "$TARGET_NUPKG" SimdJson.Net.nuspec | grep -oE 'commit="[0-9a-f]+"' | cut -d'"' -f2 || true)"
+          if [[ "$NUPKG_COMMIT" != "$GITHUB_SHA" ]]; then
+            echo "::error::Commit mismatch! nupkg (${NUPKG_COMMIT:-none}) != tag ($GITHUB_SHA). Wait for the Build workflow to succeed on the tagged commit, then re-run this job."
             exit 1
           fi
 
