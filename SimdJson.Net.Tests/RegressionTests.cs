@@ -304,6 +304,27 @@ public class UpstreamFixTests
     }
 
     [Test]
+    [Arguments(32)]
+    [Arguments(35)]
+    [Arguments(39)]
+    public async Task OpenStream_CommaDelimitedScalarBeforeStringCutByBatch_IsReadable(int batchSize)
+    {
+        // Before simdjson 5.6.0 (simdjson#3262) the last scalar of a batch that ended inside a
+        // string was read as an empty token: GetInt64 on 103 reported INCORRECT_TYPE.
+        using var stream = NdjsonParser.OpenStream("101,102,103,\"abcdefghijklmnopqrstuvwxyz\""u8,
+            new NdjsonParserOptions { StreamFormat = JsonStreamFormat.CommaDelimited, BatchSize = batchSize });
+
+        // 101 and 102 stay unread: reading a root scalar restarts the stream, which hides the bug.
+        await Assert.That(stream.MoveNext()).IsTrue();
+        await Assert.That(stream.MoveNext()).IsTrue();
+        await Assert.That(stream.MoveNext()).IsTrue();
+        await Assert.That(stream.Current!.GetInt64()).IsEqualTo(103L);
+        await Assert.That(stream.MoveNext()).IsTrue();
+        await Assert.That(stream.Current!.GetString()).IsEqualTo("abcdefghijklmnopqrstuvwxyz");
+        await Assert.That(stream.MoveNext()).IsFalse();
+    }
+
+    [Test]
     [Arguments("{\"a\":1}\n:\n{\"a\":3}", 0)]
     [Arguments("{\"a\":1}\n:\n{\"a\":3}", 32)]
     [Arguments(":\n{\"a\":1}\n{\"a\":3}", 0)]

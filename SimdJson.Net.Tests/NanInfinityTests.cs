@@ -187,6 +187,22 @@ public class NanInfinityAllowedTests
     }
 
     [Test]
+    [Arguments("00NaN")]
+    [Arguments("01Infinity")]
+    [Arguments("-00inf")]
+    public async Task DigitsBeforeToken_AreRejected(string token)
+    {
+        // Before simdjson 5.6.0 (simdjson#3292) GetNumber accepted these; GetDouble did not.
+        using var parser = new SimdJsonParser { AllowNanInfinity = true };
+        using var doc = parser.Parse($"{{\"a\":{token},\"b\":{token}}}");
+        using var a = doc.GetField("a");
+        var ex = await Assert.That(() => a.GetNumber()).Throws<SimdJsonException>();
+        await Assert.That(ex!.ErrorCode).IsEqualTo(-6);
+        using var b = doc.GetField("b");
+        await Assert.That(() => b.GetDouble()).Throws<SimdJsonException>();
+    }
+
+    [Test]
     public async Task FlagIsCapturedWhenTheDocumentIsCreated()
     {
         using var parser = new SimdJsonParser();
