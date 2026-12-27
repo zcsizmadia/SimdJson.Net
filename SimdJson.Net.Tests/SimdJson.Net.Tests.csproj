@@ -13,6 +13,12 @@
     <PackageReference Include="TUnit.Assertions" />
   </ItemGroup>
 
+  <!-- TUnit brings in 10.0.10 through its code coverage package, which has known vulnerabilities.
+       Remove this once TUnit depends on 10.0.16 or later. -->
+  <ItemGroup Condition="'$(TargetFramework)' == 'net8.0'">
+    <PackageReference Include="System.Text.Json" />
+  </ItemGroup>
+
   <ItemGroup>
     <ProjectReference Include="../SimdJson.Net/SimdJson.Net.csproj" />
   </ItemGroup>
