@@ -314,14 +314,59 @@ public class UpstreamFixTests
         using var stream = NdjsonParser.OpenStream("101,102,103,\"abcdefghijklmnopqrstuvwxyz\""u8,
             new NdjsonParserOptions { StreamFormat = JsonStreamFormat.CommaDelimited, BatchSize = batchSize });
 
-        // 101 and 102 stay unread: reading a root scalar restarts the stream, which hides the bug.
-        await Assert.That(stream.MoveNext()).IsTrue();
-        await Assert.That(stream.MoveNext()).IsTrue();
-        await Assert.That(stream.MoveNext()).IsTrue();
-        await Assert.That(stream.Current!.GetInt64()).IsEqualTo(103L);
+        for (long expected = 101; expected <= 103; expected++)
+        {
+            await Assert.That(stream.MoveNext()).IsTrue();
+            await Assert.That(stream.Current!.GetInt64()).IsEqualTo(expected);
+        }
         await Assert.That(stream.MoveNext()).IsTrue();
         await Assert.That(stream.Current!.GetString()).IsEqualTo("abcdefghijklmnopqrstuvwxyz");
         await Assert.That(stream.MoveNext()).IsFalse();
+    }
+
+    [Test]
+    [Arguments("{\"a\":1}")]
+    [Arguments("[1]")]
+    [Arguments("1")]
+    [Arguments("\"x\"")]
+    public async Task OpenStream_DocumentReadToTheEnd_DoesNotRestartTheStream(string json)
+    {
+        // A document read to its end is at depth 0, like an abandoned one. StreamNext took it for
+        // abandoned and restarted at the next line, which made streams quadratic. The restart
+        // shows here because it skips the rest of the line, and with it the second document.
+        using var stream = NdjsonParser.OpenStream(System.Text.Encoding.UTF8.GetBytes(json + " 42\n43"),
+            new NdjsonParserOptions { StreamFormat = JsonStreamFormat.NewlineDelimited });
+
+        await Assert.That(stream.MoveNext()).IsTrue();
+        ReadToTheEnd(stream.Current!);
+        await Assert.That(stream.MoveNext()).IsTrue();
+        await Assert.That(stream.Current!.GetInt64()).IsEqualTo(42L);
+        await Assert.That(stream.MoveNext()).IsTrue();
+        await Assert.That(stream.Current!.GetInt64()).IsEqualTo(43L);
+        await Assert.That(stream.MoveNext()).IsFalse();
+
+        static void ReadToTheEnd(JsonDocument doc)
+        {
+            switch (doc.ValueKind)
+            {
+                case JsonValueKind.Object:
+                    using (var obj = doc.GetObject())
+                        foreach (var property in obj)
+                            using (var value = property.Value) value.GetInt64();
+                    break;
+                case JsonValueKind.Array:
+                    using (var array = doc.GetArray())
+                        foreach (var item in array)
+                            using (item) item.GetInt64();
+                    break;
+                case JsonValueKind.String:
+                    doc.GetString();
+                    break;
+                default:
+                    doc.GetInt64();
+                    break;
+            }
+        }
     }
 
     [Test]

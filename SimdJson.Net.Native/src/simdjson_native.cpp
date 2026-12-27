@@ -443,7 +443,7 @@ extern "C" SimdJsonError SJNATIVE_CALL SimdJsonNative_StreamNext(
                 simdjson::ondemand::document_reference prev_ref;
                 const auto error = previous.get(prev_ref);
                 if (!error) {
-                    must_restart = prev_ref.current_depth() == 0;
+                    must_restart = !static_cast<simdjson::ondemand::document&>(prev_ref).is_alive();
                 } else if (error == simdjson::TAPE_ERROR &&
                            bs->format == simdjson::stream_format::newline_delimited) {
                     // Since simdjson 5.5.0 stray punctuation where a document should start is an
